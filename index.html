@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Десятка</title>
+<meta name="theme-color" content="#f6f1e9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Десятка">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root {
+    --bg: #f6f1e9;
+    --ink: #2b2a33;
+    --muted: #8d8796;
+    --line: #e3dccf;
+    --cell: #fffdf9;
+    --sel: #ffd88a;
+    --hint: #b9e4cf;
+    --bad: #f4a6a0;
+    --accent: #e2654b;
+    --accent-ink: #fff;
+    --gone: #c9c2b6;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, "SF Pro Rounded", "Segoe UI", Roboto, system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+  header { padding: 14px 18px 6px; display: flex; align-items: flex-end; justify-content: space-between; }
+  .brand { font-weight: 800; font-size: 22px; letter-spacing: -0.5px; }
+  .brand span { color: var(--accent); }
+  .menu-btn { border: 0; background: transparent; font-size: 22px; color: var(--ink); padding: 4px 8px; }
+
+  .stats { display: flex; justify-content: space-between; padding: 4px 18px 10px; }
+  .stat { display: flex; flex-direction: column; }
+  .stat:nth-child(2) { align-items: center; }
+  .stat:nth-child(3) { align-items: flex-end; }
+  .stat small { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .stat b { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .stat .big { font-size: 30px; color: var(--accent); }
+
+  #boardWrap { flex: 1; overflow-y: auto; padding: 0 10px 10px; -webkit-overflow-scrolling: touch; }
+  #board { display: grid; grid-template-columns: repeat(9, 1fr); gap: 0;
+    background: var(--cell); border-radius: 14px; overflow: hidden;
+    box-shadow: 0 1px 0 var(--line), 0 6px 20px rgba(60,40,20,.06); margin: 0 auto; max-width: 520px; }
+  .c { aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+    font-size: clamp(20px, 6.6vw, 32px); font-weight: 600; font-variant-numeric: tabular-nums;
+    border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    transition: background .15s, color .2s, transform .12s; cursor: pointer; position: relative; }
+  .c:nth-child(9n) { border-right: 0; }
+  .c.empty { cursor: default; }
+  .c.gone { color: var(--gone); font-weight: 400; }
+  .c.sel { background: var(--sel); transform: scale(.96); border-radius: 8px; }
+  .c.hint { background: var(--hint); border-radius: 8px; animation: pulse 1s ease-in-out infinite; }
+  .c.bad { background: var(--bad); border-radius: 8px; animation: shake .3s; }
+  .c.pop { animation: pop .35s ease-out; }
+  .c.new { animation: fadeIn .35s ease-out both; }
+  @keyframes pulse { 50% { transform: scale(.92); } }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  @keyframes pop { 0% { transform: scale(1.15); background: var(--sel); } 100% { transform: scale(1); } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } }
+
+  .tools { display: flex; justify-content: center; gap: 22px; padding: 10px 12px 14px; }
+  .tool { position: relative; width: 62px; height: 62px; border-radius: 50%; border: 0;
+    background: var(--cell); color: var(--ink); font-size: 26px; font-weight: 700;
+    box-shadow: 0 2px 0 var(--line), 0 6px 16px rgba(60,40,20,.08); display: flex; align-items: center; justify-content: center; }
+  .tool:active { transform: translateY(2px); box-shadow: 0 0 0 var(--line); }
+  .tool.primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 2px 0 #b84a33, 0 6px 16px rgba(226,101,75,.3); }
+  .tool:disabled { opacity: .35; }
+  .tool .badge { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 6px;
+    border-radius: 11px; background: var(--ink); color: #fff; font-size: 12px; line-height: 22px; font-weight: 700; }
+  .tool svg { width: 26px; height: 26px; }
+
+  .toast { position: fixed; left: 50%; top: 22%; transform: translate(-50%, 0) scale(.9); opacity: 0;
+    background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 22px; font-weight: 700;
+    pointer-events: none; transition: all .25s; z-index: 20; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+  .overlay { position: fixed; inset: 0; background: rgba(43,42,51,.45); display: none;
+    align-items: center; justify-content: center; z-index: 30; padding: 24px; }
+  .overlay.on { display: flex; }
+  .card { background: var(--bg); border-radius: 22px; padding: 26px 22px 20px; width: 100%; max-width: 360px; text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .card h2 { margin: 0 0 8px; font-size: 26px; }
+  .card p { margin: 0 0 16px; color: var(--muted); line-height: 1.45; text-align: left; font-size: 15px; }
+  .card p.center { text-align: center; }
+  .card .score-big { font-size: 44px; font-weight: 800; color: var(--accent); margin: 6px 0 16px; }
+  .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 14px; font-size: 17px; font-weight: 700;
+    background: var(--accent); color: #fff; margin-top: 10px; }
+  .btn.ghost { background: transparent; color: var(--ink); border: 2px solid var(--line); }
+  .rules li { margin-bottom: 6px; }
+  .rules { text-align: left; color: var(--ink); padding-left: 20px; margin: 0 0 14px; font-size: 15px; line-height: 1.4; }
+  .ex { display: inline-flex; gap: 2px; vertical-align: middle; }
+  .ex i { font-style: normal; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+    background: var(--cell); border-radius: 5px; font-weight: 700; font-size: 14px; }
+  .ex i.s { background: var(--sel); }
+  .ex i.g { color: var(--gone); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Десят<span>ка</span></div>
+  <button class="menu-btn" id="menuBtn" aria-label="Меню">☰</button>
+</header>
+<div class="stats">
+  <div class="stat"><small>Уровень</small><b id="level">1</b></div>
+  <div class="stat"><small>Очки</small><b class="big" id="score">0</b></div>
+  <div class="stat"><small>Рекорд</small><b id="best">0</b></div>
+</div>
+
+<div id="boardWrap"><div id="board"></div></div>
+
+<div class="tools">
+  <button class="tool" id="undoBtn" aria-label="Отменить">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+    <span class="badge" id="undoCount">0</span>
+  </button>
+  <button class="tool primary" id="addBtn" aria-label="Добавить числа">+<span class="badge" id="addCount">0</span></button>
+  <button class="tool" id="hintBtn" aria-label="Подсказка">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>
+    <span class="badge" id="hintCount">0</span>
+  </button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="overlay" id="menu">
+  <div class="card">
+    <h2>Как играть</h2>
+    <ul class="rules">
+      <li>Убирай пары: <b>одинаковые</b> числа <span class="ex"><i class="s">7</i><i class="s">7</i></span> или дающие в сумме <b>10</b> <span class="ex"><i class="s">3</i><i class="s">7</i></span>.</li>
+      <li>Пара должна стоять рядом — по горизонтали, вертикали или диагонали. Зачёркнутые клетки между ними не мешают <span class="ex"><i class="s">4</i><i class="g">2</i><i class="g">5</i><i class="s">6</i></span>.</li>
+      <li>Последнее число строки соединяется с первым числом следующей.</li>
+      <li>Пустая строка исчезает — бонус!</li>
+      <li><b>+</b> дописывает все оставшиеся числа в конец поля.</li>
+      <li>Очисти поле — переходи на следующий уровень.</li>
+    </ul>
+    <button class="btn" id="resumeBtn">Играть</button>
+    <button class="btn ghost" id="newBtn">Новая игра</button>
+  </div>
+</div>
+
+<div class="overlay" id="endScreen">
+  <div class="card">
+    <h2 id="endTitle">Уровень пройден!</h2>
+    <div class="score-big" id="endScore">0</div>
+    <p class="center" id="endText"></p>
+    <button class="btn" id="endBtn">Дальше</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const COLS = 9;
+  const SAVE_KEY = 'desyatka-save-v1';
+  const BEST_KEY = 'desyatka-best';
+  const $ = id => document.getElementById(id);
+  const boardEl = $('board');
+
+  let S; // state
+  let selected = -1;
+  let history = [];
+  let hintTimer = null;
+
+  function freshLevel(level, score) {
+    const count = Math.min(27 + (level - 1) * 3, 45);
+    const cells = [];
+    for (let i = 0; i < count; i++) cells.push({ v: 1 + Math.floor(Math.random() * 9), g: false });
+    // make sure there are at least a few moves on the start board
+    let tries = 0;
+    while (countMoves(cells) < 3 && tries++ < 50) {
+      for (const c of cells) c.v = 1 + Math.floor(Math.random() * 9);
+    }
+    return { level, score, cells, adds: 5, hints: 3, undos: 3 };
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) { const s = JSON.parse(raw); if (s && s.cells && s.cells.some(c => !c.g)) return s; }
+    } catch (e) {}
+    return null;
+  }
+  function save() { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }
+  function best() { return +(localStorage.getItem(BEST_KEY) || 0); }
+  function setBest(v) { if (v > best()) localStorage.setItem(BEST_KEY, v); }
+
+  const isPair = (a, b) => a === b || a + b === 10;
+
+  // Can i and j (i<j) be connected? Returns 'near' | 'far' | null
+  function connected(cells, i, j) {
+    if (i > j) [i, j] = [j, i];
+    // reading order (same row or wrap to next line)
+    let ok = true;
+    for (let k = i + 1; k < j; k++) if (!cells[k].g) { ok = false; break; }
+    if (ok) return j - i === 1 ? 'near' : 'far';
+    const ri = Math.floor(i / COLS), ci = i % COLS, rj = Math.floor(j / COLS), cj = j % COLS;
+    const dr = rj - ri, dc = cj - ci;
+    let step = 0;
+    if (dc === 0) step = COLS;
+    else if (Math.abs(dc) === dr) step = COLS + Math.sign(dc);
+    if (!step) return null;
+    for (let k = i + step; k < j; k += step) if (!cells[k].g) return null;
+    return dr === 1 ? 'near' : 'far';
+  }
+
+  function findMoves(cells, limit = Infinity) {
+    const res = [];
+    for (let i = 0; i < cells.length; i++) {
+      if (cells[i].g) continue;
+      for (let j = i + 1; j < cells.length; j++) {
+        if (cells[j].g) continue;
+        if (isPair(cells[i].v, cells[j].v) && connected(cells, i, j)) {
+          res.push([i, j]);
+          if (res.length >= limit) return res;
+        }
+      }
+    }
+    return res;
+  }
+  const countMoves = cells => findMoves(cells, 10).length;
+
+  // ---------- rendering ----------
+  function render(opts = {}) {
+    const cells = S.cells;
+    const rows = Math.max(Math.ceil(cells.length / COLS), 1);
+    const total = Math.max(rows * COLS, COLS * 6);
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < total; i++) {
+      const d = document.createElement('div');
+      d.className = 'c';
+      d.dataset.i = i;
+      if (i < cells.length) {
+        d.textContent = cells[i].v;
+        if (cells[i].g) d.classList.add('gone');
+        if (i === selected) d.classList.add('sel');
+        if (opts.newFrom != null && i >= opts.newFrom) {
+          d.classList.add('new');
+          d.style.animationDelay = Math.min((i - opts.newFrom) * 12, 600) + 'ms';
+        }
+      } else d.classList.add('empty');
+      frag.appendChild(d);
+    }
+    boardEl.replaceChildren(frag);
+    $('level').textContent = S.level;
+    $('score').textContent = S.score;
+    $('best').textContent = Math.max(best(), S.score);
+    $('addCount').textContent = S.adds;
+    $('hintCount').textContent = S.hints;
+    $('undoCount').textContent = S.undos;
+    $('addBtn').disabled = S.adds <= 0;
+    $('hintBtn').disabled = S.hints <= 0;
+    $('undoBtn').disabled = S.undos <= 0 || history.length === 0;
+  }
+  const cellEl = i => boardEl.children[i];
+
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg; t.classList.add('on');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 1100);
+  }
+  function buzz(ms) { if (navigator.vibrate) navigator.vibrate(ms); }
+
+  // ---------- actions ----------
+  function snapshot() {
+    history.push(JSON.stringify({ cells: S.cells, score: S.score, adds: S.adds }));
+    if (history.length > 30) history.shift();
+  }
+
+  function clearHint() {
+    clearTimeout(hintTimer);
+    boardEl.querySelectorAll('.hint').forEach(e => e.classList.remove('hint'));
+  }
+
+  function tap(i) {
+    if (i >= S.cells.length || S.cells[i].g) return;
+    clearHint();
+    if (selected === -1) { selected = i; cellEl(i).classList.add('sel'); buzz(5); return; }
+    if (selected === i) { cellEl(i).classList.remove('sel'); selected = -1; return; }
+    const a = selected, b = i;
+    const ca = S.cells[a], cb = S.cells[b];
+    const link = isPair(ca.v, cb.v) ? connected(S.cells, a, b) : null;
+    if (!link) {
+      // switch selection to the new cell, flash both
+      cellEl(a).classList.remove('sel');
+      const eb = cellEl(b);
+      eb.classList.add('bad');
+      setTimeout(() => eb.classList.remove('bad'), 300);
+      selected = -1;
+      buzz([10, 40, 10]);
+      return;
+    }
+    snapshot();
+    ca.g = cb.g = true;
+    selected = -1;
+    let gained = (link === 'near' ? 1 : 4) * S.level;
+    // remove empty rows
+    const removed = removeEmptyRows();
+    if (removed) { gained += removed * 10 * S.level; toast(removed > 1 ? `+${removed} строки!` : 'Строка очищена!'); }
+    S.score += gained;
+    setBest(S.score);
+    buzz(15);
+    render();
+    if (!removed) { [a, b].forEach(k => cellEl(k) && cellEl(k).classList.add('pop')); }
+    save();
+    checkEnd();
+  }
+
+  function removeEmptyRows() {
+    const out = [];
+    let removed = 0;
+    for (let r = 0; r * COLS < S.cells.length; r++) {
+      const row = S.cells.slice(r * COLS, r * COLS + COLS);
+      const full = row.length === COLS;
+      if (row.every(c => c.g) && (full || r * COLS + COLS >= S.cells.length)) { removed++; continue; }
+      out.push(...row);
+    }
+    S.cells = out;
+    return removed;
+  }
+
+  function addNumbers() {
+    if (S.adds <= 0) return;
+    clearHint();
+    const rest = S.cells.filter(c => !c.g).map(c => ({ v: c.v, g: false }));
+    if (!rest.length) return;
+    snapshot();
+    const from = S.cells.length;
+    S.cells.push(...rest);
+    S.adds--;
+    selected = -1;
+    render({ newFrom: from });
+    save();
+    setTimeout(() => {
+      const el = cellEl(from); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 50);
+    checkEnd();
+  }
+
+  function hint() {
+    if (S.hints <= 0) return;
+    const m = findMoves(S.cells, 1)[0];
+    if (!m) { toast(S.adds > 0 ? 'Ходов нет — жми +' : 'Ходов нет'); return; }
+    clearHint();
+    S.hints--;
+    if (selected !== -1) { cellEl(selected).classList.remove('sel'); selected = -1; }
+    render();
+    m.forEach(k => cellEl(k).classList.add('hint'));
+    cellEl(m[0]).scrollIntoView({ behavior: 'smooth', block: 'center' });
+    hintTimer = setTimeout(clearHint, 4000);
+    save();
+  }
+
+  function undo() {
+    if (S.undos <= 0 || !history.length) return;
+    clearHint();
+    const h = JSON.parse(history.pop());
+    S.cells = h.cells; S.score = h.score; S.adds = h.adds;
+    S.undos--;
+    selected = -1;
+    render(); save();
+  }
+
+  function checkEnd() {
+    const live = S.cells.some(c => !c.g);
+    if (!live) {
+      const bonus = 150 * S.level;
+      S.score += bonus; setBest(S.score); render();
+      const total = S.score;
+      // advance right away so closing the app here doesn't leave an empty board
+      S = freshLevel(S.level + 1, S.score);
+      S.hints = 3 + Math.floor(S.level / 3);
+      history = []; save();
+      showEnd('Уровень пройден!', total, `Бонус за чистое поле: +${bonus}`, 'Следующий уровень', () => {
+        render(); boardEl.parentElement.scrollTop = 0;
+      });
+      return;
+    }
+    if (S.adds <= 0 && countMoves(S.cells) === 0) {
+      setBest(S.score);
+      const nb = S.score >= best() && S.score > 0;
+      localStorage.removeItem(SAVE_KEY);
+      showEnd('Ходов больше нет', S.score, nb ? 'Новый рекорд! 🎉' : `Рекорд: ${best()}`, 'Новая игра', newGame);
+    }
+  }
+
+  function showEnd(title, score, text, btn, cb) {
+    $('endTitle').textContent = title;
+    $('endScore').textContent = score;
+    $('endText').textContent = text;
+    $('endBtn').textContent = btn;
+    $('endBtn').onclick = () => { $('endScreen').classList.remove('on'); cb(); };
+    setTimeout(() => $('endScreen').classList.add('on'), 350);
+  }
+
+  function newGame() {
+    S = freshLevel(1, 0); history = []; selected = -1;
+    save(); render(); boardEl.parentElement.scrollTop = 0;
+  }
+
+  // ---------- wiring ----------
+  boardEl.addEventListener('click', e => {
+    const c = e.target.closest('.c'); if (!c) return;
+    tap(+c.dataset.i);
+  });
+  $('addBtn').onclick = addNumbers;
+  $('hintBtn').onclick = hint;
+  $('undoBtn').onclick = undo;
+  $('menuBtn').onclick = () => $('menu').classList.add('on');
+  $('resumeBtn').onclick = () => $('menu').classList.remove('on');
+  $('newBtn').onclick = () => { $('menu').classList.remove('on'); newGame(); };
+  document.addEventListener('gesturestart', e => e.preventDefault());
+
+  S = load();
+  if (!S) { S = freshLevel(1, 0); save(); if (!localStorage.getItem('desyatka-seen')) { $('menu').classList.add('on'); localStorage.setItem('desyatka-seen', 1); } }
+  render();
+
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js');
+  }
+  window.__game = { get state() { return S; }, findMoves, connected };
+})();
+</script>
+</body>
+</html>
