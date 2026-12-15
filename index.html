@@ -102,6 +102,36 @@
     background: var(--cell); border-radius: 5px; font-weight: 700; font-size: 14px; }
   .ex i.s { background: var(--sel); }
   .ex i.g { color: var(--gone); }
+
+  [hidden] { display: none !important; }
+  .digits { display: flex; justify-content: center; gap: 6px; padding: 0 12px 10px; }
+  .digits span { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 16px; color: var(--ink); transition: all .3s; font-variant-numeric: tabular-nums; }
+  .digits span.out { background: var(--accent); color: #fff; }
+  .digits span.just { animation: pop .5s ease-out; }
+  .digits-label { text-align: center; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 4px; }
+  .c.added { color: var(--accent); }
+  .c.added.gone { color: var(--gone); }
+
+  .tut { background: var(--bg); padding: 0; flex-direction: column; justify-content: flex-start; align-items: stretch;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .tut-top { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; }
+  .tut-top b { font-size: 20px; }
+  .tut-top button { border: 0; background: transparent; color: var(--accent); font-size: 17px; font-weight: 700; padding: 6px; }
+  .tut-body { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 18px; gap: 22px; }
+  #tutBoard { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; max-width: 360px;
+    background: var(--cell); border-radius: 14px; overflow: hidden; box-shadow: 0 1px 0 var(--line), 0 6px 20px rgba(60,40,20,.06); }
+  #tutBoard .c { font-size: 34px; }
+  #tutBoard .c:nth-child(9n) { border-right: 1px solid var(--line); }
+  #tutBoard .c:nth-child(5n) { border-right: 0; }
+  .tut-add { height: 62px; display: flex; justify-content: center; }
+  .tut-add .tool { animation: pulse 1s ease-in-out infinite; }
+  .tut-card { background: var(--cell); border-radius: 20px; padding: 20px; width: 100%; max-width: 380px; text-align: center;
+    box-shadow: 0 6px 24px rgba(60,40,20,.08); }
+  .tut-card h3 { margin: 0 0 8px; font-size: 20px; }
+  .tut-card p { margin: 0 0 10px; color: var(--muted); line-height: 1.45; font-size: 15px; }
+  .tut-card small { color: var(--gone); font-weight: 700; }
+  .tut-card .btn { margin-top: 14px; }
 </style>
 </head>
 <body>
@@ -114,6 +144,9 @@
   <div class="stat"><small>Очки</small><b class="big" id="score">0</b></div>
   <div class="stat"><small>Рекорд</small><b id="best">0</b></div>
 </div>
+
+<div class="digits-label">Убранные цифры</div>
+<div class="digits" id="digits"></div>
 
 <div id="boardWrap"><div id="board"></div></div>
 
@@ -143,7 +176,22 @@
       <li>Очисти поле — переходи на следующий уровень.</li>
     </ul>
     <button class="btn" id="resumeBtn">Играть</button>
+    <button class="btn ghost" id="tutBtn">Обучение</button>
     <button class="btn ghost" id="newBtn">Новая игра</button>
+  </div>
+</div>
+
+<div class="overlay tut" id="tut">
+  <div class="tut-top"><b>Обучение</b><button id="tutDone">Пропустить</button></div>
+  <div class="tut-body">
+    <div id="tutBoard"></div>
+    <div class="tut-add"><button class="tool primary" id="tutAdd" hidden>+</button></div>
+    <div class="tut-card">
+      <h3 id="tutTitle"></h3>
+      <p id="tutText"></p>
+      <small id="tutStep"></small>
+      <button class="btn" id="tutPlay" hidden>Играть</button>
+    </div>
   </div>
 </div>
 
@@ -178,7 +226,7 @@
     while (countMoves(cells) < 3 && tries++ < 50) {
       for (const c of cells) c.v = 1 + Math.floor(Math.random() * 9);
     }
-    return { level, score, cells, adds: 5, hints: 3, undos: 3 };
+    return { level, score, cells, adds: 5, hints: 3, undos: 3, out: [] };
   }
 
   function load() {
@@ -195,7 +243,7 @@
   const isPair = (a, b) => a === b || a + b === 10;
 
   // Can i and j (i<j) be connected? Returns 'near' | 'far' | null
-  function connected(cells, i, j) {
+  function connected(cells, i, j, COLS = 9) {
     if (i > j) [i, j] = [j, i];
     // reading order (same row or wrap to next line)
     let ok = true;
@@ -240,6 +288,7 @@
       if (i < cells.length) {
         d.textContent = cells[i].v;
         if (cells[i].g) d.classList.add('gone');
+        if (cells[i].a) d.classList.add('added');
         if (i === selected) d.classList.add('sel');
         if (opts.newFrom != null && i >= opts.newFrom) {
           d.classList.add('new');
@@ -249,6 +298,7 @@
       frag.appendChild(d);
     }
     boardEl.replaceChildren(frag);
+    renderDigits(opts.justOut || []);
     $('level').textContent = S.level;
     $('score').textContent = S.score;
     $('best').textContent = Math.max(best(), S.score);
@@ -261,6 +311,22 @@
   }
   const cellEl = i => boardEl.children[i];
 
+  function renderDigits(just) {
+    const out = S.out || [];
+    $('digits').innerHTML = [1,2,3,4,5,6,7,8,9].map(d =>
+      `<span class="${out.includes(d) ? 'out' : ''} ${just.includes(d) ? 'just' : ''}">${d}</span>`).join('');
+  }
+
+  // digits that no longer exist on the board and weren't counted yet
+  function newlyOut() {
+    S.out = S.out || [];
+    const live = new Set(S.cells.filter(c => !c.g).map(c => c.v));
+    const fresh = [];
+    for (let d = 1; d <= 9; d++) if (!live.has(d) && !S.out.includes(d)) fresh.push(d);
+    S.out.push(...fresh);
+    return fresh;
+  }
+
   function toast(msg) {
     const t = $('toast');
     t.textContent = msg; t.classList.add('on');
@@ -270,7 +336,7 @@
 
   // ---------- actions ----------
   function snapshot() {
-    history.push(JSON.stringify({ cells: S.cells, score: S.score, adds: S.adds }));
+    history.push(JSON.stringify({ cells: S.cells, score: S.score, adds: S.adds, out: S.out || [] }));
     if (history.length > 30) history.shift();
   }
 
@@ -304,10 +370,15 @@
     // remove empty rows
     const removed = removeEmptyRows();
     if (removed) { gained += removed * 10 * S.level; toast(removed > 1 ? `+${removed} строки!` : 'Строка очищена!'); }
+    const outNow = S.cells.some(c => !c.g) ? newlyOut() : [];
+    if (outNow.length) {
+      gained += outNow.length * 20 * S.level;
+      toast(outNow.length > 1 ? `Цифры ${outNow.join(', ')} убраны!` : `Все ${outNow[0]} убраны!`);
+    }
     S.score += gained;
     setBest(S.score);
     buzz(15);
-    render();
+    render({ justOut: outNow });
     if (!removed) { [a, b].forEach(k => cellEl(k) && cellEl(k).classList.add('pop')); }
     save();
     checkEnd();
@@ -329,7 +400,7 @@
   function addNumbers() {
     if (S.adds <= 0) return;
     clearHint();
-    const rest = S.cells.filter(c => !c.g).map(c => ({ v: c.v, g: false }));
+    const rest = S.cells.filter(c => !c.g).map(c => ({ v: c.v, g: false, a: true }));
     if (!rest.length) return;
     snapshot();
     const from = S.cells.length;
@@ -362,7 +433,7 @@
     if (S.undos <= 0 || !history.length) return;
     clearHint();
     const h = JSON.parse(history.pop());
-    S.cells = h.cells; S.score = h.score; S.adds = h.adds;
+    S.cells = h.cells; S.score = h.score; S.adds = h.adds; S.out = h.out || [];
     S.undos--;
     selected = -1;
     render(); save();
@@ -405,6 +476,83 @@
     save(); render(); boardEl.parentElement.scrollTop = 0;
   }
 
+  // ---------- tutorial ----------
+  const Tut = (() => {
+    const TC = 5;
+    const BOARD = [4,7,1,1,3, 6,2,5,4,9, 1,9,6,3,4];
+    const STEPS = [
+      { pair: [2, 3], t: 'Найди пару', p: 'Убирай два одинаковых числа или два числа, которые вместе дают 10. Нажми на обе единички.' },
+      { pair: [0, 5], t: 'Сверху вниз', p: 'Пара может стоять и по вертикали: 4 + 6 = 10.' },
+      { pair: [8, 14], t: 'По диагонали', p: 'Диагональ тоже считается. Убери две четвёрки.' },
+      { pair: [9, 10], t: 'Через перенос строки', p: 'Последнее число строки дружит с первым числом следующей: 9 + 1 = 10.' },
+      { pair: [1, 4], t: 'Через убранные', p: 'Убранные клетки не мешают — 7 и 3 «видят» друг друга. А полностью пустая строка исчезнет.' },
+      { add: true, t: 'Пар не осталось?', p: 'Жми «+» — все оставшиеся числа допишутся в конец поля в том же порядке.' },
+      { end: true, t: 'Очисти всё поле!', p: 'Пустая строка, исчезнувшая цифра и чистое поле приносят бонусные очки. Удачи!' },
+    ];
+    let cells, step, sel;
+    const el = i => $('tutBoard').children[i];
+
+    function draw() {
+      const s = STEPS[step];
+      const rows = Math.max(3, Math.ceil(cells.length / TC));
+      $('tutBoard').innerHTML = Array.from({ length: rows * TC }, (_, i) => {
+        const c = cells[i];
+        if (!c) return '<div class="c empty"></div>';
+        const cls = ['c'];
+        if (c.g) cls.push('gone');
+        if (c.a) cls.push('added');
+        if (s.pair && s.pair.includes(i) && i !== sel) cls.push('hint');
+        if (i === sel) cls.push('sel');
+        return `<div class="${cls.join(' ')}" data-i="${i}">${c.v}</div>`;
+      }).join('');
+      $('tutTitle').textContent = s.t;
+      $('tutText').textContent = s.p;
+      $('tutStep').textContent = `Шаг ${step + 1} из ${STEPS.length}`;
+      $('tutAdd').hidden = !s.add;
+      $('tutPlay').hidden = !s.end;
+      $('tutDone').textContent = s.end ? 'Готово' : 'Пропустить';
+    }
+
+    function dropRows() {
+      const out = [];
+      for (let r = 0; r * TC < cells.length; r++) {
+        const row = cells.slice(r * TC, r * TC + TC);
+        if (!row.every(c => c.g)) out.push(...row);
+      }
+      cells = out;
+    }
+
+    function tap(i) {
+      const s = STEPS[step];
+      if (!s.pair || !cells[i] || cells[i].g) return;
+      if (!s.pair.includes(i)) { const e = el(i); e.classList.add('bad'); setTimeout(() => e.classList.remove('bad'), 300); buzz([10, 40, 10]); return; }
+      if (sel === -1) { sel = i; draw(); buzz(5); return; }
+      if (sel === i) return;
+      cells[sel].g = cells[i].g = true;
+      sel = -1; buzz(15);
+      dropRows();
+      step++;
+      draw();
+    }
+
+    function start() {
+      cells = BOARD.map(v => ({ v, g: false }));
+      step = 0; sel = -1;
+      $('tut').classList.add('on');
+      draw();
+    }
+    function close() { $('tut').classList.remove('on'); }
+
+    $('tutBoard').addEventListener('click', e => { const c = e.target.closest('[data-i]'); if (c) tap(+c.dataset.i); });
+    $('tutAdd').onclick = () => {
+      cells.push(...cells.filter(c => !c.g).map(c => ({ v: c.v, g: false, a: true })));
+      step++; draw(); buzz(15);
+    };
+    $('tutDone').onclick = close;
+    $('tutPlay').onclick = close;
+    return { start };
+  })();
+
   // ---------- wiring ----------
   boardEl.addEventListener('click', e => {
     const c = e.target.closest('.c'); if (!c) return;
@@ -416,10 +564,11 @@
   $('menuBtn').onclick = () => $('menu').classList.add('on');
   $('resumeBtn').onclick = () => $('menu').classList.remove('on');
   $('newBtn').onclick = () => { $('menu').classList.remove('on'); newGame(); };
+  $('tutBtn').onclick = () => { $('menu').classList.remove('on'); Tut.start(); };
   document.addEventListener('gesturestart', e => e.preventDefault());
 
   S = load();
-  if (!S) { S = freshLevel(1, 0); save(); if (!localStorage.getItem('desyatka-seen')) { $('menu').classList.add('on'); localStorage.setItem('desyatka-seen', 1); } }
+  if (!S) { S = freshLevel(1, 0); save(); if (!localStorage.getItem('desyatka-seen')) { Tut.start(); localStorage.setItem('desyatka-seen', 1); } }
   render();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
