@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Судоку</title>
+<meta name="theme-color" content="#f6f1e9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Десятка">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root { --bg:#f6f1e9; --ink:#2b2a33; --muted:#777182; --line:#e3dccf; --cell:#fffdf9; --area:#fbeedb;
+    --same:#ffe3ac; --sel:#ffc95f; --hint:#b9e4cf; --bad:#f9c9c4; --accent:#e2654b; --mine:#c04a31; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); overscroll-behavior:none;
+    font-family:-apple-system,"SF Pro Rounded","Segoe UI",Roboto,system-ui,sans-serif;
+    -webkit-user-select:none; user-select:none; touch-action:manipulation; }
+  body { display:flex; flex-direction:column;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  button { font-family:inherit; color:inherit; cursor:pointer; }
+  header { padding:14px 18px 6px; display:flex; align-items:center; justify-content:space-between; }
+  .tabs { display:flex; gap:16px; font-size:22px; font-weight:800; letter-spacing:-.5px; }
+  .tabs a { color:var(--muted); text-decoration:none; padding:4px 0; border-bottom:3px solid transparent; }
+  .tabs a.on { color:var(--ink); border-color:var(--accent); }
+  .menu-btn { border:0; background:transparent; font-size:22px; padding:8px 12px; margin-right:-12px; }
+  .stats { display:flex; justify-content:space-between; padding:4px 18px 10px; }
+  .stat { display:flex; flex-direction:column; }
+  .stat:nth-child(2) { align-items:center; } .stat:nth-child(3) { align-items:flex-end; }
+  .stat small { font-size:12px; color:var(--muted); }
+  .stat b { font-size:20px; font-variant-numeric:tabular-nums; }
+  main { flex:1; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:space-evenly; padding:0 10px 10px; gap:10px; }
+  #board { --w:min(calc(100vw - 20px), calc(100dvh - 340px), 520px); width:max(var(--w),252px); aspect-ratio:1;
+    display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:6px; }
+  .box { display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:1px; background:var(--line);
+    border-radius:10px; overflow:hidden; box-shadow:0 1px 0 var(--line),0 4px 14px rgba(60,40,20,.06); }
+  .c { border:0; padding:0; margin:0; min-width:0; min-height:0; background:var(--cell); display:flex; align-items:center; justify-content:center;
+    font-size:clamp(18px,6.4vw,32px); font-weight:600; font-variant-numeric:tabular-nums; line-height:1; }
+  .c.mine { color:var(--mine); }
+  .c.area { background:var(--area); } .c.same { background:var(--same); } .c.wrong { background:var(--bad); color:#a3201a; }
+  .c.sel { background:var(--sel); } .c.sel.wrong { background:#f4a6a0; }
+  .c.hinted { background:var(--hint); }
+  .c.done { animation:pop .45s ease-out; }
+  @keyframes pop { 40% { transform:scale(1.18); background:var(--sel); } }
+  .notes { display:grid; grid-template-columns:repeat(3,1fr); width:100%; height:100%; padding:1px; font-size:clamp(9px,2.7vw,13px); color:var(--muted); font-weight:600; }
+  .notes i { font-style:normal; display:flex; align-items:center; justify-content:center; }
+  .notes i.hi { color:var(--mine); font-weight:800; }
+  .tools { display:flex; justify-content:space-around; width:100%; max-width:440px; }
+  .tool { position:relative; border:0; background:transparent; display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; font-weight:600; padding:4px 8px; min-width:70px; }
+  .tool svg { width:26px; height:26px; }
+  .tool:disabled { opacity:.35; }
+  .tool .badge { position:absolute; top:-3px; right:10px; min-width:20px; height:18px; padding:0 5px; border-radius:9px; background:var(--ink); color:#fff; font-size:11px; line-height:18px; }
+  .tool.on { color:var(--mine); } .tool.on .badge { background:var(--mine); }
+  .pad { display:grid; grid-template-columns:repeat(9,1fr); gap:5px; width:100%; max-width:520px; }
+  .key { border:0; border-radius:10px; background:var(--cell); height:58px; padding:0; box-shadow:0 2px 0 var(--line);
+    font-size:26px; font-weight:700; color:var(--mine); display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.05; }
+  .key small { font-size:11px; color:var(--muted); font-weight:600; }
+  .key:active { transform:translateY(2px); box-shadow:none; }
+  .key:disabled { opacity:.25; }
+  .pad.pencil .key { background:transparent; box-shadow:inset 0 0 0 2px var(--line); color:var(--muted); }
+  button:focus-visible, a:focus-visible { outline:3px solid var(--ink); outline-offset:-3px; }
+  .overlay { position:fixed; inset:0; background:rgba(43,42,51,.45); display:none; align-items:center; justify-content:center; z-index:30; padding:24px; }
+  .overlay.on { display:flex; }
+  .card { background:var(--bg); border-radius:22px; padding:24px 22px 20px; width:100%; max-width:360px; max-height:100%; overflow:auto; }
+  .card h2 { margin:0 0 8px; font-size:25px; } .card p { margin:0 0 14px; color:var(--muted); line-height:1.45; font-size:15px; }
+  .big { font-size:44px; font-weight:800; color:var(--accent); font-variant-numeric:tabular-nums; margin-bottom:8px; }
+  .btn { display:flex; justify-content:space-between; align-items:center; width:100%; border:0; border-radius:14px; padding:14px 16px; font-size:17px; font-weight:700; background:var(--cell); margin-top:8px; box-shadow:0 2px 0 var(--line); }
+  .btn small { font-weight:600; color:var(--muted); font-size:13px; }
+  .btn.primary { background:var(--mine); color:#fff; justify-content:center; box-shadow:none; }
+  @media (max-height:620px) { .key { height:46px; } header { padding-top:6px; } }
+  @media (prefers-reduced-motion:reduce) { .c.done { animation:none; } }
+</style>
+</head>
+<body>
+<header>
+  <nav class="tabs"><a href="./">Десятка</a><a class="on" href="sudoku.html" aria-current="page">Судоку</a></nav>
+  <button class="menu-btn" id="menuBtn" aria-label="Меню">☰</button>
+</header>
+<div class="stats">
+  <div class="stat"><small>Уровень</small><b id="level">–</b></div>
+  <div class="stat"><small>Время</small><b id="time">0:00</b></div>
+  <div class="stat"><small>Ошибки</small><b id="errors">0</b></div>
+</div>
+<main>
+  <div id="board"></div>
+  <div class="tools">
+    <button class="tool" id="undoBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Отмена</button>
+    <button class="tool" id="eraseBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h11v14H9l-6-7z"/><path d="m12 9.5 5 5m0-5-5 5"/></svg>Стереть</button>
+    <button class="tool" id="noteBtn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="m13.5 6.500 4 4"/></svg>Заметки<span class="badge" id="noteState" hidden>вкл</span></button>
+    <button class="tool" id="hintBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.700c.6.5 1 1.300 1 2.300h6c0-1 .4-1.800 1-2.300A7 7 0 0 0 12 2z"/></svg>Подсказка<span class="badge" id="hintCount">3</span></button>
+  </div>
+  <div class="pad" id="pad"></div>
+</main>
+
+<div class="overlay" id="menu"><div class="card">
+  <h2 id="menuTitle">Новая партия</h2>
+  <p>В каждой строке, каждом столбце и каждом блоке 3×3 цифры от 1 до 9 встречаются по одному разу.</p>
+  <button class="btn primary" id="resumeBtn">Продолжить</button>
+  <div id="levels"></div>
+</div></div>
+<div class="overlay" id="win"><div class="card">
+  <h2>Решено!</h2><div class="big" id="winTime"></div><p id="winText"></p>
+  <button class="btn primary" id="againBtn">Ещё одну</button>
+</div></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const SAVE = 'desyatka-sudoku-v1', BEST = 'desyatka-sudoku-best';
+  const LEVELS = [
+    { name: 'Лёгкий', clues: 42, logic: true },
+    { name: 'Средний', clues: 34, logic: true },
+    { name: 'Сложный', clues: 29, logic: false },
+    { name: 'Эксперт', clues: 25, logic: false },
+  ];
+  const ROW = i => (i / 9) | 0, COL = i => i % 9, BOX = i => ((i / 27) | 0) * 3 + ((i % 9 / 3) | 0);
+  const ALL = 511;
+  const UNITS = [];
+  for (let u = 0; u < 9; u++) for (const f of [ROW, COL, BOX]) UNITS.push([...Array(81).keys()].filter(i => f(i) === u));
+  const PEERS = [...Array(81).keys()].map(i => [...new Set(UNITS.filter(u => u.includes(i)).flat())].filter(j => j !== i));
+  const bits = m => { let n = 0; while (m) { m &= m - 1; n++; } return n; };
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  // ---------- generator ----------
+  // Counts solutions up to `limit`; leaves the last one found in `out`.
+  function solve(grid, limit, out) {
+    const g = grid.slice(), r = Array(9).fill(0), c = Array(9).fill(0), b = Array(9).fill(0);
+    for (let i = 0; i < 81; i++) if (g[i]) { const m = 1 << (g[i] - 1); r[ROW(i)] |= m; c[COL(i)] |= m; b[BOX(i)] |= m; }
+    let found = 0;
+    (function go() {
+      let at = -1, best = 10, mask = 0;
+      for (let i = 0; i < 81; i++) if (!g[i]) {
+        const m = ALL & ~(r[ROW(i)] | c[COL(i)] | b[BOX(i)]), n = bits(m);
+        if (n < best) { best = n; at = i; mask = m; if (n < 2) break; }
+      }
+      if (at < 0) { found++; if (out) g.forEach((v, i) => out[i] = v); return; }
+      const ds = []; for (let d = 1; d <= 9; d++) if (mask & (1 << (d - 1))) ds.push(d);
+      for (const d of shuffle(ds)) {
+        const m = 1 << (d - 1);
+        g[at] = d; r[ROW(at)] |= m; c[COL(at)] |= m; b[BOX(at)] |= m;
+        go();
+        g[at] = 0; r[ROW(at)] ^= m; c[COL(at)] ^= m; b[BOX(at)] ^= m;
+        if (found >= limit) return;
+      }
+    })();
+    return found;
+  }
+  const candidates = (g, i) => { let m = ALL; for (const p of PEERS[i]) if (g[p]) m &= ~(1 << (g[p] - 1)); return m; };
+
+  // Next cell that follows from simple reasoning (one option in a cell or a unit), or -1.
+  function easyCell(g) {
+    const cand = g.map((v, i) => v ? 0 : candidates(g, i));
+    for (let i = 0; i < 81; i++) if (!g[i] && bits(cand[i]) === 1) return i;
+    for (const u of UNITS) for (let m = 1; m < 512; m <<= 1) {
+      const at = u.filter(i => cand[i] & m);
+      if (at.length === 1) return at[0];
+    }
+    return -1;
+  }
+  function solvableSimply(puzzle, sol) {
+    const g = puzzle.slice();
+    for (let i; (i = easyCell(g)) >= 0;) g[i] = sol[i];
+    return g.every(Boolean);
+  }
+  function generate(level) {
+    const L = LEVELS[level];
+    let best = null;
+    for (let t = 0; t < 12; t++) {
+      const sol = []; solve(Array(81).fill(0), 1, sol);
+      const g = sol.slice(); let left = 81;
+      for (const i of shuffle([...Array(81).keys()])) {
+        if (left <= L.clues) break;
+        const v = g[i]; g[i] = 0;
+        if (L.logic ? solvableSimply(g, sol) : solve(g, 2) === 1) left--; else g[i] = v;
+      }
+      const fits = left <= L.clues && (L.logic || !solvableSimply(g, sol));
+      if (!best || left < best.left) best = { given: g, sol, left };
+      if (fits) return { given: g, sol };
+    }
+    return best;
+  }
+
+  // ---------- state ----------
+  let S = null, sel = -1, pencil = false, undo = [], hinted = -1;
+  const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+  const save = () => { if (S) localStorage.setItem(SAVE, JSON.stringify(S)); };
+  const fmt = s => (s >= 3600 ? ((s / 3600) | 0) + ':' + String(((s / 60) | 0) % 60).padStart(2, '0') : ((s / 60) | 0)) + ':' + String(s % 60).padStart(2, '0');
+  const buzz = p => { if (navigator.vibrate) navigator.vibrate(p); };
+  const isOpen = () => $('menu').classList.contains('on') || $('win').classList.contains('on');
+
+  const cells = [];
+  for (let b = 0; b < 9; b++) {
+    const box = document.createElement('div'); box.className = 'box';
+    for (const i of UNITS[b * 3 + 2]) {
+      const c = document.createElement('button'); c.className = 'c'; c.dataset.i = i; cells[i] = c; box.appendChild(c);
+    }
+    $('board').appendChild(box);
+  }
+  for (let d = 1; d <= 9; d++) {
+    const k = document.createElement('button'); k.className = 'key'; k.dataset.d = d; k.innerHTML = `${d}<small></small>`; $('pad').appendChild(k);
+  }
+
+  function render() {
+    if (!S) return;
+    const v = sel >= 0 ? S.val[sel] : 0;
+    for (let i = 0; i < 81; i++) {
+      const c = cells[i], x = S.val[i], cl = ['c'];
+      if (!S.given[i]) cl.push('mine');
+      if (sel >= 0 && PEERS[sel].includes(i)) cl.push('area');
+      if (v && x === v) cl.push('same');
+      if (x && x !== S.sol[i]) cl.push('wrong');
+      if (i === hinted) cl.push('hinted');
+      if (i === sel) cl.push('sel');
+      c.className = cl.join(' ');
+      if (x) c.textContent = x;
+      else if (S.notes[i]) c.innerHTML = '<span class="notes">' + [1,2,3,4,5,6,7,8,9].map(d =>
+        `<i class="${d === v ? 'hi' : ''}">${S.notes[i] & (1 << (d - 1)) ? d : ''}</i>`).join('') + '</span>';
+      else c.textContent = '';
+      c.setAttribute('aria-label', `Строка ${ROW(i) + 1}, столбец ${COL(i) + 1}: ${x || 'пусто'}`);
+    }
+    [...$('pad').children].forEach((k, n) => {
+      const left = 9 - S.val.filter((x, i) => x === n + 1 && x === S.sol[i]).length;
+      k.lastChild.textContent = left; k.disabled = !left;
+    });
+    $('pad').classList.toggle('pencil', pencil);
+    $('noteBtn').classList.toggle('on', pencil); $('noteBtn').setAttribute('aria-pressed', pencil); $('noteState').hidden = !pencil;
+    $('undoBtn').disabled = !undo.length;
+    $('hintBtn').disabled = !S.hints; $('hintCount').textContent = S.hints;
+    $('level').textContent = LEVELS[S.level].name;
+    $('errors').textContent = S.errors; $('time').textContent = fmt(S.time);
+  }
+
+  const snap = () => { undo.push(JSON.stringify([S.val, S.notes])); if (undo.length > 200) undo.shift(); };
+
+  function place(i, d) {
+    S.val[i] = d; S.notes[i] = 0;
+    if (d !== S.sol[i]) { S.errors++; buzz([15, 50, 15]); render(); save(); return; }
+    for (const p of PEERS[i]) S.notes[p] &= ~(1 << (d - 1));
+    buzz(10); render(); save();
+    const right = j => S.val[j] === S.sol[j];
+    for (const u of UNITS) if (u.includes(i) && u.every(right)) u.forEach((j, n) => {
+      cells[j].style.animationDelay = n * 30 + 'ms'; cells[j].classList.add('done');
+    });
+    if (S.val.every((x, j) => x === S.sol[j])) finish();
+  }
+  function input(d) {
+    if (!S || sel < 0 || S.given[sel] || S.val[sel] === S.sol[sel]) return;
+    hinted = -1;
+    if (pencil) {
+      if (S.val[sel]) return;
+      snap(); S.notes[sel] ^= 1 << (d - 1); render(); save(); return;
+    }
+    if (S.val[sel] === d) return;
+    snap(); place(sel, d);
+  }
+  function erase() {
+    if (!S || sel < 0 || S.given[sel] || S.val[sel] === S.sol[sel] || (!S.val[sel] && !S.notes[sel])) return;
+    snap(); S.val[sel] = 0; S.notes[sel] = 0; render(); save();
+  }
+  function hint() {
+    if (!S || !S.hints) return;
+    let i = sel;
+    if (i < 0 || S.val[i] === S.sol[i]) {
+      const ok = S.val.map((x, j) => x === S.sol[j] ? x : 0);
+      i = easyCell(ok);
+      if (i < 0) i = ok.indexOf(0);
+    }
+    if (i < 0) return;
+    snap(); S.hints--; sel = hinted = i; place(i, S.sol[i]);
+  }
+  function finish() {
+    const best = read(BEST, {}), old = best[S.level], rec = !old || S.time < old;
+    if (rec) { best[S.level] = S.time; localStorage.setItem(BEST, JSON.stringify(best)); }
+    $('winTime').textContent = fmt(S.time);
+    $('winText').textContent = `${LEVELS[S.level].name} уровень, ошибок: ${S.errors}. ` + (rec ? 'Это лучшее время!' : `Лучшее время: ${fmt(old)}.`);
+    S.over = true; localStorage.removeItem(SAVE); undo = [];
+    setTimeout(() => $('win').classList.add('on'), 700);
+  }
+  function start(level) {
+    const p = generate(level);
+    S = { level, given: p.given, sol: p.sol, val: p.given.slice(), notes: Array(81).fill(0), errors: 0, hints: 3, time: 0 };
+    sel = hinted = -1; undo = []; pencil = false; save(); render();
+    $('menu').classList.remove('on');
+  }
+  function openMenu() {
+    const best = read(BEST, {}), active = S && !S.over;
+    $('menuTitle').textContent = active ? 'Пауза' : 'Новая партия';
+    $('resumeBtn').hidden = !active;
+    $('levels').innerHTML = LEVELS.map((l, i) => `<button class="btn" data-l="${i}">${l.name}<small>${best[i] ? 'лучшее ' + fmt(best[i]) : ''}</small></button>`).join('');
+    $('menu').classList.add('on');
+  }
+
+  $('board').onclick = e => { const c = e.target.closest('.c'); if (!c || !S || S.over) return; hinted = -1; sel = +c.dataset.i; render(); };
+  $('pad').onclick = e => { const k = e.target.closest('.key'); if (k) input(+k.dataset.d); };
+  $('levels').onclick = e => { const b = e.target.closest('[data-l]'); if (b) start(+b.dataset.l); };
+  $('undoBtn').onclick = () => { if (!undo.length) return; [S.val, S.notes] = JSON.parse(undo.pop()); hinted = -1; render(); save(); };
+  $('eraseBtn').onclick = erase;
+  $('noteBtn').onclick = () => { pencil = !pencil; render(); };
+  $('hintBtn').onclick = hint;
+  $('menuBtn').onclick = openMenu;
+  $('resumeBtn').onclick = () => $('menu').classList.remove('on');
+  $('againBtn').onclick = () => { $('win').classList.remove('on'); openMenu(); };
+  document.addEventListener('keydown', e => {
+    if (isOpen() || !S || S.over || e.metaKey || e.ctrlKey) return;
+    const mv = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (e.key >= '1' && e.key <= '9') input(+e.key);
+    else if (e.key === 'Backspace' || e.key === 'Delete') erase();
+    else if (mv) { e.preventDefault(); sel = sel < 0 ? 40 : (sel + mv + 81) % 81; hinted = -1; render(); }
+  });
+  setInterval(() => {
+    if (!S || S.over || document.hidden || isOpen()) return;
+    S.time++; $('time').textContent = fmt(S.time);
+    if (S.time % 5 === 0) save();
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && S && !S.over) save(); });
+
+  S = read(SAVE, null);
+  if (S) render(); else openMenu();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+  window.__sudoku = { get state() { return S; }, generate, solve, solvableSimply };
+})();
+</script>
+</body>
+</html>

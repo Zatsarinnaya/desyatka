@@ -33,9 +33,10 @@
   body { display: flex; flex-direction: column;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 
-  header { padding: 14px 18px 6px; display: flex; align-items: flex-end; justify-content: space-between; }
-  .brand { font-weight: 800; font-size: 22px; letter-spacing: -0.5px; }
-  .brand span { color: var(--accent); }
+  header { padding: 14px 18px 6px; display: flex; align-items: center; justify-content: space-between; }
+  .tabs { display: flex; gap: 16px; font-size: 22px; font-weight: 800; letter-spacing: -.5px; }
+  .tabs a { color: #777182; text-decoration: none; padding: 4px 0; border-bottom: 3px solid transparent; }
+  .tabs a.on { color: var(--ink); border-color: var(--accent); }
   .menu-btn { border: 0; background: transparent; font-size: 22px; color: var(--ink); padding: 4px 8px; }
 
   .stats { display: flex; justify-content: space-between; padding: 4px 18px 10px; }
@@ -136,7 +137,7 @@
 </head>
 <body>
 <header>
-  <div class="brand">Десят<span>ка</span></div>
+  <nav class="tabs"><a class="on" href="./" aria-current="page">Десятка</a><a href="sudoku.html">Судоку</a></nav>
   <button class="menu-btn" id="menuBtn" aria-label="Меню">☰</button>
 </header>
 <div class="stats">
