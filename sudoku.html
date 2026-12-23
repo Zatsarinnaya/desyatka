@@ -23,9 +23,8 @@
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   button { font-family:inherit; color:inherit; cursor:pointer; }
   header { padding:14px 18px 6px; display:flex; align-items:center; justify-content:space-between; }
-  .tabs { display:flex; gap:16px; font-size:22px; font-weight:800; letter-spacing:-.5px; }
-  .tabs a { color:var(--muted); text-decoration:none; padding:4px 0; border-bottom:3px solid transparent; }
-  .tabs a.on { color:var(--ink); border-color:var(--accent); }
+  .back { display: flex; padding: 8px 10px 8px 0; color: var(--ink); } .back svg { width: 26px; height: 26px; }
+  h1 { flex: 1; margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.5px; }
   .menu-btn { border:0; background:transparent; font-size:22px; padding:8px 12px; margin-right:-12px; }
   .stats { display:flex; justify-content:space-between; padding:4px 18px 10px; }
   .stat { display:flex; flex-direction:column; }
@@ -76,7 +75,7 @@
 </head>
 <body>
 <header>
-  <nav class="tabs"><a href="./">Десятка</a><a class="on" href="sudoku.html" aria-current="page">Судоку</a></nav>
+  <a class="back" href="./" aria-label="Все игры"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></a><h1>Судоку</h1>
   <button class="menu-btn" id="menuBtn" aria-label="Меню">☰</button>
 </header>
 <div class="stats">

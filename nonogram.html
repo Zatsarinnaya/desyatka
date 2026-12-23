@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Японские кроссворды</title>
+<meta name="theme-color" content="#f6f1e9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Десятка">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root { --bg:#f6f1e9; --ink:#2b2a33; --muted:#777182; --line:#e3dccf; --cell:#fffdf9; --accent:#e2654b; --mine:#c04a31; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); overscroll-behavior:none;
+    font-family:-apple-system,"SF Pro Rounded","Segoe UI",Roboto,system-ui,sans-serif; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  body { display:flex; flex-direction:column;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  button { font-family:inherit; color:inherit; cursor:pointer; }
+  button:focus-visible, a:focus-visible { outline:3px solid var(--ink); outline-offset:-3px; }
+  header { padding:14px 18px 6px; display:flex; align-items:center; }
+  .back { display:flex; padding:8px 10px 8px 0; color:var(--ink); border:0; background:none; } .back svg { width:26px; height:26px; }
+  h1 { flex:1; margin:0; font-size:22px; font-weight:800; letter-spacing:-.5px; }
+  .q { border:0; background:none; font-size:17px; font-weight:700; padding:8px 0 8px 12px; color:var(--mine); }
+  #list { flex:1; overflow-y:auto; padding:0 18px 24px; -webkit-overflow-scrolling:touch; }
+  #list h2 { font-size:18px; margin:18px 0 10px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:10px; }
+  .p { border:0; border-radius:16px; background:var(--cell); padding:12px 6px 10px; box-shadow:0 2px 0 var(--line); display:flex; flex-direction:column; align-items:center; gap:7px; font-size:13px; font-weight:600; }
+  .p canvas { width:64px; height:64px; image-rendering:pixelated; border-radius:4px; }
+  .p .un { width:64px; height:64px; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:800; color:var(--muted); background:var(--bg); border-radius:10px; }
+  .p.now .un { background:#ffe3ac; color:var(--ink); }
+  .p small { color:var(--muted); font-size:13px; }
+  #game { flex:1; min-height:0; display:flex; flex-direction:column; align-items:center; padding:0 8px 12px; gap:12px; }
+  #stage { flex:1; min-height:0; width:100%; display:flex; align-items:center; justify-content:center; }
+  #cv { touch-action:none; display:block; }
+  .modes { display:grid; grid-template-columns:1fr 1fr; width:calc(100% - 20px); max-width:420px; background:var(--line); border-radius:16px; padding:4px; }
+  .modes button { border:0; background:none; border-radius:12px; height:50px; font-size:17px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:9px; }
+  .modes button.on { background:var(--cell); box-shadow:0 1px 3px rgba(60,40,20,.18); }
+  .modes i { width:18px; height:18px; border-radius:4px; background:var(--ink); display:block; }
+  .modes i.x { background:none; position:relative; } .modes i.x::before,.modes i.x::after { content:""; position:absolute; left:8px; top:0; width:2.5px; height:18px; background:var(--mine); transform:rotate(45deg); } .modes i.x::after { transform:rotate(-45deg); }
+  .tools { display:flex; justify-content:space-around; width:100%; max-width:420px; }
+  .tool { position:relative; border:0; background:none; display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; font-weight:600; padding:4px 8px; min-width:84px; }
+  .tool svg { width:26px; height:26px; } .tool:disabled { opacity:.35; }
+  .tool .badge { position:absolute; top:-3px; right:14px; min-width:20px; height:18px; padding:0 5px; border-radius:9px; background:var(--ink); color:#fff; font-size:11px; line-height:18px; }
+  .overlay { position:fixed; inset:0; background:rgba(43,42,51,.45); display:none; align-items:center; justify-content:center; z-index:30; padding:24px; }
+  .overlay.on { display:flex; }
+  .card { background:var(--bg); border-radius:22px; padding:24px 22px 20px; width:100%; max-width:360px; max-height:100%; overflow:auto; }
+  .card h2 { margin:0 0 10px; font-size:25px; } .card p { margin:0 0 12px; color:#5f596b; line-height:1.45; font-size:15px; }
+  .btn { display:block; width:100%; border:0; border-radius:14px; padding:14px; font-size:17px; font-weight:700; background:var(--mine); color:#fff; margin-top:8px; }
+  .btn.ghost { background:var(--cell); color:var(--ink); }
+  #winPic { display:block; width:200px; height:200px; margin:4px auto 14px; image-rendering:pixelated; border-radius:8px; }
+  .ex { display:flex; align-items:center; gap:4px; margin:0 0 12px; font-weight:700; } .ex i { width:22px; height:22px; border-radius:4px; background:var(--cell); } .ex i.f { background:var(--ink); }
+  .ex b { margin-right:8px; }
+</style>
+</head>
+<body>
+<header>
+  <button class="back" id="back" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
+  <h1 id="title"></h1><button class="q" id="rulesBtn">Правила</button>
+</header>
+<div id="list"></div>
+<div id="game" hidden>
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <div class="modes" id="modes"><button data-m="1"><i></i>Закрасить</button><button data-m="2"><i class="x"></i>Крестик</button></div>
+  <div class="tools">
+    <button class="tool" id="undoBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Отмена</button>
+    <button class="tool" id="zoomBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.500-4.500M10.500 8v5M8 10.500h5"/></svg><span id="zoomText">Крупнее</span></button>
+    <button class="tool" id="hintBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.700c.6.5 1 1.300 1 2.300h6c0-1 .4-1.800 1-2.300A7 7 0 0 0 12 2z"/></svg>Подсказка<span class="badge" id="hintCount"></span></button>
+  </div>
+</div>
+<div class="overlay" id="rules"><div class="card">
+  <h2>Как разгадывать</h2>
+  <p>Числа слева и сверху говорят, сколько клеток подряд закрашено в этой строке или столбце. Между группами есть хотя бы одна пустая клетка.</p>
+  <div class="ex"><b>3 1</b><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i class="f"></i><i></i></div>
+  <p>Веди пальцем, чтобы закрасить сразу несколько клеток. Крестиком отмечай те, что точно пустые. Когда группы в линии сходятся, её числа бледнеют.</p>
+  <p>Мелкие клетки увеличь кнопкой или двумя пальцами. Ими же двигай поле. Подсказка открывает целую линию.</p>
+  <button class="btn" id="rulesOk">Понятно</button>
+</div></div>
+<div class="overlay" id="win"><div class="card">
+  <h2 id="winName"></h2><canvas id="winPic"></canvas>
+  <button class="btn" id="nextBtn"></button><button class="btn ghost" id="listBtn">Все картинки</button>
+</div></div>
+<script src="nono-core.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const PROG = 'desyatka-nono-progress', DONE = 'desyatka-nono-done', SEEN = 'desyatka-nono-seen';
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
+  const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  const ART = Nono.ART.map(([name, n, s]) => ({ id: name, name, n, sol: s.split(' ').flatMap(r => [...parseInt(r, 36).toString(2).padStart(n, '0')].map(Number)) }));
+  const buzz = t => { if (navigator.vibrate) navigator.vibrate(t); };
+  const cv = $('cv'), ctx = cv.getContext('2d');
+
+  // P: puzzle, G: cells (0 empty, 1 filled, 2 cross), V: view
+  let P = null, G = [], C = null, hints = 3, undo = [], mode = 1, over = false;
+  let V = { z: 1, ox: 0, oy: 0 }, L = null, cursor = null;
+
+  function paintPic(c, p, color) {
+    c.width = c.height = p.n; const x = c.getContext('2d');
+    x.fillStyle = '#fffdf9'; x.fillRect(0, 0, p.n, p.n); x.fillStyle = color;
+    p.sol.forEach((v, i) => { if (v) x.fillRect(i % p.n, (i / p.n) | 0, 1, 1); });
+  }
+
+  // ---------- list ----------
+  function showList() {
+    P = null; $('game').hidden = true; $('list').hidden = false; $('title').textContent = 'Японские кроссворды';
+    const done = read(DONE), prog = read(PROG), box = $('list'); box.innerHTML = '';
+    const section = t => { const h = document.createElement('h2'), g = document.createElement('div'); h.textContent = t; g.className = 'grid'; box.append(h, g); return g; };
+    for (const n of [10, 15, 20]) {
+      const g = section(`${n} × ${n}`);
+      ART.filter(a => a.n === n).forEach((a, i) => {
+        const b = document.createElement('button'); b.className = 'p';
+        if (done[a.id]) { const c = document.createElement('canvas'); paintPic(c, a, '#2b2a33'); b.append(c, a.name); }
+        else { b.classList.toggle('now', !!prog[a.id]); b.innerHTML = `<span class="un">${i + 1}</span><small>${prog[a.id] ? 'Начато' : 'Не открыто'}</small>`; }
+        b.onclick = () => open(a); g.append(b);
+      });
+    }
+    const g = section('Случайные узоры, без конца');
+    for (const n of [10, 15, 20]) {
+      const pr = prog['rnd' + n], b = document.createElement('button'); b.className = 'p' + (pr ? ' now' : '');
+      b.innerHTML = `<span class="un">${n}</span><small>${pr ? 'Начато' : 'Новый узор'}</small>`;
+      b.onclick = () => openRandom(n); g.append(b);
+    }
+  }
+  function openRandom(n) {
+    const pr = read(PROG)['rnd' + n];
+    open({ id: 'rnd' + n, name: 'Узор готов!', n, rnd: true, sol: pr ? [...pr.sol].map(Number) : Nono.random(n) });
+  }
+
+  // ---------- game ----------
+  function open(p) {
+    const pr = read(PROG)[p.id];
+    P = p; C = Nono.clues(p.sol, p.n); G = pr ? [...pr.g].map(Number) : Array(p.n * p.n).fill(0); hints = pr ? pr.h : 3;
+    undo = []; over = false; mode = 1; cursor = null; V = { z: 1, ox: 0, oy: 0 };
+    $('list').hidden = true; $('game').hidden = false; $('win').classList.remove('on');
+    $('title').textContent = p.rnd ? `Узор ${p.n} × ${p.n}` : `Картинка ${ART.filter(a => a.n === p.n).indexOf(p) + 1}`;
+    layout(); ui();
+    if (!localStorage.getItem(SEEN)) { $('rules').classList.add('on'); localStorage.setItem(SEEN, 1); }
+  }
+  function save() {
+    const pr = read(PROG);
+    if (G.some(Boolean) && !over) { pr[P.id] = { g: G.join(''), h: hints }; if (P.rnd) pr[P.id].sol = P.sol.join(''); }
+    else delete pr[P.id];
+    write(PROG, pr);
+  }
+  function ui() {
+    $('undoBtn').disabled = !undo.length; $('hintBtn').disabled = !hints; $('hintCount').textContent = hints;
+    $('zoomText').textContent = V.z > 1.05 ? 'Целиком' : 'Крупнее';
+    [...$('modes').children].forEach(b => { const on = +b.dataset.m === mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  }
+  const font = f => `700 ${f}px -apple-system,"SF Pro Rounded","Segoe UI",Roboto,sans-serif`;
+  function layout() {
+    if (!P) return;
+    const n = P.n, W = $('stage').clientWidth, H = $('stage').clientHeight, fs = n === 10 ? 15 : n === 15 ? 12.5 : 11.5;
+    ctx.font = font(fs);
+    const gap = fs * .5, wid = r => r.reduce((a, x) => a + ctx.measureText(x).width + gap, 0);
+    const left = Math.ceil(Math.max(...C.rows.map(wid)) + 4), top = Math.ceil(Math.max(...C.cols.map(c => c.length)) * fs * 1.15 + 6);
+    const s = Math.max(8, Math.min((W - left - 2) / n, (H - top - 2) / n, 44)), size = s * n, dpr = window.devicePixelRatio || 1;
+    L = { n, fs, gap, left, top, s, size, dpr };
+    cv.style.width = left + size + 2 + 'px'; cv.style.height = top + size + 2 + 'px';
+    cv.width = Math.round((left + size + 2) * dpr); cv.height = Math.round((top + size + 2) * dpr);
+    clamp(); draw();
+  }
+  function clamp() {
+    V.z = Math.min(3, Math.max(1, V.z)); const m = L.size * (V.z - 1);
+    V.ox = Math.min(m, Math.max(0, V.ox)); V.oy = Math.min(m, Math.max(0, V.oy));
+  }
+  const fits = (line, cl) => { const r = Nono.runs(line); return r.length === cl.length && r.every((x, i) => x === cl[i]); };
+  function draw() {
+    const { n, fs, gap, left, top, size, dpr } = L, s = L.s * V.z;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, left + size + 2, top + size + 2);
+    // clues scroll together with the grid but stay pinned to its edges
+    ctx.font = font(fs); ctx.textBaseline = 'middle';
+    const strip = (x, y, w, h, fn) => { ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); fn(); ctx.restore(); };
+    strip(0, top, left, size + 1, () => C.rows.forEach((r, y) => {
+      const py = top + y * s - V.oy;
+      if (cursor && cursor[1] === y) { ctx.fillStyle = '#ffe3ac'; ctx.fillRect(0, py, left, s); }
+      ctx.fillStyle = fits(Nono.row(G, n, y), r) ? '#bcb4a7' : '#2b2a33'; ctx.textAlign = 'right';
+      let x = left - 5; for (let k = r.length - 1; k >= 0; k--) { ctx.fillText(r[k], x, py + s / 2 + .5); x -= ctx.measureText(r[k]).width + gap; }
+    }));
+    strip(left, 0, size + 1, top, () => C.cols.forEach((c, x) => {
+      const px = left + x * s - V.ox;
+      if (cursor && cursor[0] === x) { ctx.fillStyle = '#ffe3ac'; ctx.fillRect(px, 0, s, top); }
+      ctx.fillStyle = fits(Nono.col(G, n, x), c) ? '#bcb4a7' : '#2b2a33'; ctx.textAlign = 'center';
+      c.forEach((v, k) => ctx.fillText(v, px + s / 2, top - 3 - (c.length - k - .5) * fs * 1.15));
+    }));
+    strip(left, top, size + 2, size + 2, () => {
+      ctx.fillStyle = '#fffdf9'; ctx.fillRect(left, top, size, size);
+      const X = x => left + x * s - V.ox, Y = y => top + y * s - V.oy;
+      if (cursor) { ctx.fillStyle = '#fbeedb'; ctx.fillRect(left, Y(cursor[1]), size, s); ctx.fillRect(X(cursor[0]), top, s, size); }
+      G.forEach((v, i) => {
+        const x = X(i % n), y = Y((i / n) | 0);
+        if (v === 1) { ctx.fillStyle = '#2b2a33'; ctx.fillRect(x + .5, y + .5, s - 1, s - 1); }
+        else if (v === 2) { const a = s * .32; ctx.strokeStyle = '#d98d7c'; ctx.lineWidth = Math.max(1.2, s * .07); ctx.beginPath(); ctx.moveTo(x + a, y + a); ctx.lineTo(x + s - a, y + s - a); ctx.moveTo(x + s - a, y + a); ctx.lineTo(x + a, y + s - a); ctx.stroke(); }
+      });
+      for (let k = 0; k <= n; k++) {
+        ctx.strokeStyle = k % 5 ? '#e3dccf' : '#8f8798'; ctx.lineWidth = k % 5 ? 1 : 1.5; ctx.beginPath();
+        ctx.moveTo(X(k) + .5, Math.max(top, Y(0))); ctx.lineTo(X(k) + .5, Y(n)); ctx.moveTo(Math.max(left, X(0)), Y(k) + .5); ctx.lineTo(X(n), Y(k) + .5); ctx.stroke();
+      }
+    });
+  }
+
+  // ---------- input ----------
+  const pts = new Map(); let stroke = null, pinch = null;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const cellAt = ([x, y]) => [Math.floor((x - L.left + V.ox) / (L.s * V.z)), Math.floor((y - L.top + V.oy) / (L.s * V.z))];
+  function apply(x, y) {
+    const i = y * P.n + x, v = G[i];
+    // a stroke repeats its first action and never overwrites the other kind of mark
+    if (stroke.to ? v === 0 : v === stroke.from) { G[i] = stroke.to; stroke.n++; }
+  }
+  function moveTo(p) {
+    let [x, y] = cellAt(p); const n = P.n; x = Math.min(n - 1, Math.max(0, x)); y = Math.min(n - 1, Math.max(0, y));
+    if (!stroke.axis && (x !== stroke.x || y !== stroke.y)) stroke.axis = Math.abs(x - stroke.x) >= Math.abs(y - stroke.y) ? 'x' : 'y';
+    if (stroke.axis === 'x') y = stroke.y; else if (stroke.axis === 'y') x = stroke.x;
+    while (stroke.lx !== x || stroke.ly !== y) { stroke.lx += Math.sign(x - stroke.lx); stroke.ly += Math.sign(y - stroke.ly); apply(stroke.lx, stroke.ly); }
+    cursor = [x, y];
+  }
+  const pinchState = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
+  cv.addEventListener('pointerdown', e => {
+    if (over || !P) return;
+    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    pts.set(e.pointerId, pos(e));
+    if (pts.size === 2) { if (stroke) { G = stroke.before; stroke = null; cursor = null; } pinch = pinchState(); draw(); return; }
+    if (pts.size > 2 || pinch) return;
+    const p = pos(e), [x, y] = cellAt(p);
+    if (p[0] < L.left || p[1] < L.top || x >= P.n || y >= P.n) return;
+    const v = G[y * P.n + x];
+    stroke = { before: G.slice(), from: v, to: v ? 0 : mode, x, y, lx: x, ly: y, axis: null, n: 0 };
+    apply(x, y); cursor = [x, y]; buzz(5); draw();
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, pos(e));
+    if (pinch && pts.size >= 2) {
+      const q = pinchState(), z0 = V.z, z = Math.min(3, Math.max(1, z0 * q.d / pinch.d));
+      V.ox = (pinch.x - L.left + V.ox) * z / z0 - (q.x - L.left); V.oy = (pinch.y - L.top + V.oy) * z / z0 - (q.y - L.top);
+      V.z = z; pinch = q; clamp(); draw();
+    } else if (stroke) { moveTo(pos(e)); draw(); }
+  });
+  const end = e => {
+    if (!pts.delete(e.pointerId)) return;
+    if (pinch) { if (!pts.size) pinch = null; ui(); return; }
+    if (!stroke) return;
+    if (stroke.n) commit(stroke.before);
+    stroke = null; cursor = null; draw();
+  };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  document.addEventListener('gesturestart', e => e.preventDefault());
+
+  function commit(before) {
+    undo.push(before.join('')); if (undo.length > 300) undo.shift();
+    const n = P.n;
+    if (C.rows.every((r, y) => fits(Nono.row(G, n, y), r)) && C.cols.every((c, x) => fits(Nono.col(G, n, x), c))) finish();
+    if (P) { save(); ui(); }
+  }
+  function hint() {
+    if (!hints || over) return;
+    const n = P.n, before = G.slice(); let best = null, most = 0;
+    for (let a = 0; a < 2; a++) for (let u = 0; u < n; u++) {
+      const ids = Array.from({ length: n }, (_, i) => a ? i * n + u : u * n + i), bad = ids.filter(i => (G[i] === 1) !== !!P.sol[i]).length;
+      if (bad > most) { most = bad; best = ids; }
+    }
+    if (!best) return;
+    best.forEach(i => { G[i] = P.sol[i] ? 1 : 2; }); hints--; commit(before); draw();
+  }
+  function finish() {
+    over = true; buzz([20, 60, 20]);
+    if (!P.rnd) { const d = read(DONE); d[P.id] = 1; write(DONE, d); }
+    G = G.map(v => v === 1 ? 1 : 0); V = { z: 1, ox: 0, oy: 0 }; undo = [];
+    const p = P, done = read(DONE), next = p.rnd ? null : ART.find(a => a.n === p.n && !done[a.id]) || ART.find(a => !done[a.id]);
+    $('winName').textContent = p.name; paintPic($('winPic'), p, '#e2654b');
+    $('nextBtn').textContent = next ? 'Следующая картинка' : 'Новый узор';
+    $('nextBtn').onclick = () => next ? open(next) : openRandom(p.n);
+    setTimeout(() => { if (P === p) $('win').classList.add('on'); }, 600);
+  }
+
+  $('modes').onclick = e => { const b = e.target.closest('button'); if (b) { mode = +b.dataset.m; ui(); } };
+  $('undoBtn').onclick = () => { if (undo.length) { G = [...undo.pop()].map(Number); save(); ui(); draw(); } };
+  $('hintBtn').onclick = hint;
+  $('zoomBtn').onclick = () => { V = V.z > 1.05 ? { z: 1, ox: 0, oy: 0 } : { z: 2, ox: 0, oy: 0 }; clamp(); draw(); ui(); };
+  $('back').onclick = () => { if (P) showList(); else location.href = './'; };
+  $('listBtn').onclick = () => { $('win').classList.remove('on'); showList(); };
+  $('rulesBtn').onclick = () => $('rules').classList.add('on');
+  $('rulesOk').onclick = () => $('rules').classList.remove('on');
+  addEventListener('resize', layout);
+  showList();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+  window.__nono = { ART, get s() { return { P, G, L, V, undo, hints, over }; } };
+})();
+</script>
+</body>
+</html>
