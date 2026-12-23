@@ -108,7 +108,7 @@
 
   // ---------- list ----------
   function showList() {
-    P = null; $('game').hidden = true; $('list').hidden = false; $('title').textContent = 'Японские кроссворды';
+    settle(); P = null; $('game').hidden = true; $('list').hidden = false; $('title').textContent = 'Японские кроссворды';
     const done = read(DONE), prog = read(PROG), box = $('list'); box.innerHTML = '';
     const section = (t, box) => { const h = document.createElement('h2'), g = document.createElement('div'); h.textContent = t; g.className = 'grid'; box.append(h, g); return g; };
     const small = document.createElement('details'); small.innerHTML = '<summary>Маленькие, 10 × 10 и 15 × 15</summary>';
@@ -233,7 +233,14 @@
     cursor = [x, y];
   }
   const pinchState = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
+  // iOS sometimes never reports that a finger was lifted. Such a ghost finger would turn every later tap
+  // into a pinch, so forget all fingers whenever we know that none is down; painted cells are kept.
+  function settle() {
+    const s = stroke; pts.clear(); stroke = pinch = pan = cursor = null;
+    if (s && s.n && P && !over) commit(s.before);
+  }
   cv.addEventListener('pointerdown', e => {
+    if (e.isPrimary) settle(); // the first finger of a new touch
     if (over || !P) return;
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     pts.set(e.pointerId, pos(e));
@@ -263,7 +270,11 @@
     if (stroke.n) commit(stroke.before);
     stroke = null; cursor = null; draw();
   };
-  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(t, end);
+  const reset = () => { if (pts.size) { settle(); if (P) { ui(); draw(); } } };
+  for (const t of ['touchend', 'touchcancel']) document.addEventListener(t, e => { if (!e.touches.length) reset(); });
+  addEventListener('pagehide', reset); addEventListener('blur', reset);
+  document.addEventListener('visibilitychange', reset);
   document.addEventListener('gesturestart', e => e.preventDefault());
 
   function commit(before) {
