@@ -50,7 +50,7 @@
     const d = read('desyatka-save-v1'), s = read('desyatka-sudoku-v1'), o = Object.keys(read('desyatka-nono-done') || {}).length;
     $('s1').textContent = d && d.score ? `Продолжить: уровень ${d.level}, очки ${d.score}` : 'Убирай пары: одинаковые или в сумме 10';
     $('s2').textContent = s ? 'Продолжить: уровень «' + ['Лёгкий', 'Средний', 'Сложный', 'Эксперт'][s.level] + '»' : 'Четыре уровня сложности';
-    $('s3').textContent = o ? `Разгадано картинок: ${o} из ${Nono.ART.length}` : 'Закрась клетки по числам и открой картинку';
+    $('s3').textContent = o ? `Разгадано картинок: ${o}` : 'Закрась клетки по числам и открой картинку';
   }
   addEventListener('pageshow', status);
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
